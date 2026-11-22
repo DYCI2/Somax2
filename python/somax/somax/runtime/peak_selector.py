@@ -1,7 +1,7 @@
 import logging
 import random
 from abc import abstractmethod, ABC
-from typing import Tuple, Optional, List
+from typing import Tuple, Optional
 
 import numpy as np
 
@@ -63,8 +63,8 @@ class MaxPeakSelector(AbstractPeakSelector):
             return None
         max_peak_value: float = np.max(peaks.scores)
         self.logger.debug(f"[decide_default] Max peak value is {max_peak_value}.")
-        max_peaks_idx: List[int] = np.argwhere(np.abs(peaks.scores - max_peak_value) < 0.001)
-        peak_idx: int = random.choice(max_peaks_idx)
+        max_peaks_idx: np.ndarray = np.flatnonzero(np.abs(peaks.scores - max_peak_value) < 0.001)
+        peak_idx: int = int(random.choice(max_peaks_idx))
         transform_hash: int = int(peaks.transform_ids[peak_idx])
         return corpus.event_around(peaks.times[peak_idx]), transform_handler.get_transform(transform_hash)
 
@@ -92,8 +92,8 @@ class ProbabilisticPeakSelector(AbstractPeakSelector):
             return None
         score_cumsum: np.ndarray = np.cumsum(peaks.scores)
         max_value: float = score_cumsum[-1] - 1e-5  # slight offset to avoid an extremely rare case of a fp error
-        output_target_score: float = float(np.random.random(1) * max_value)
-        peak_idx: int = np.argwhere(score_cumsum > output_target_score)[0]
+        output_target_score: float = float(np.random.random() * max_value)
+        peak_idx: int = int(np.flatnonzero(score_cumsum > output_target_score)[0])
         transform_hash: int = int(peaks.transform_ids[peak_idx])
 
         return corpus.event_around(peaks.times[peak_idx]), transform_handler.get_transform(transform_hash)

@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 import librosa
 import librosa.feature
 import numpy as np
-import scipy
+import scipy.fftpack
 from scipy import signal
 from typing import Any, List, cast, Tuple, Union, Optional
 
