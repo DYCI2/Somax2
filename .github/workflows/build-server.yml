@@ -1,0 +1,44 @@
+# Builds an ad-hoc signed somax_server.app for macOS arm64.
+# Developer ID signing, notarization and packaging are done manually.
+name: Build somax_server
+
+on:
+  workflow_dispatch: # only available once this file exists on the default branch
+  push:
+    paths:
+      - .github/workflows/build-server.yml
+      - Makefile
+      - python/somax/**
+
+permissions:
+  contents: read
+
+jobs:
+  macos-arm64:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.9.9" # also determines the patch version of python 3.12
+          enable-cache: false
+
+      - name: Create build environment
+        run: make build-venv
+
+      - name: Build server
+        run: make pyinstaller CODESIGN_FLAGS=
+
+      - name: Archive app
+        run: ditto -c -k --keepParent dist/somax_server.app somax_server-macos-arm64.zip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: somax_server-macos-arm64-${{ github.sha }}
+          path: somax_server-macos-arm64.zip
+          if-no-files-found: error
+          compression-level: 0
