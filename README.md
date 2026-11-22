@@ -5,7 +5,7 @@ While the application can be used straight out of the box with little configurat
 
 ## Requirements
 
-* macOS 10.13 or later / Windows 10+
+* macOS 12.3 (Monterey) or later on Apple Silicon / Windows 10+
 * Max 8.6 or later / Max 9.0.3 or later
 * (Python 3.9 or later -- only needed for manual installation)
 

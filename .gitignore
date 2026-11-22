@@ -229,3 +229,6 @@ python/somax/log/*.log
 python/somax/temp
 max/somax/state/*.json
 *.pickle
+
+# uv build environment (see Makefile)
+.venv-build/
