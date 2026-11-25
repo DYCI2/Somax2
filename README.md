@@ -32,6 +32,8 @@ If you want to modify the python code, you will need a manual installation. This
 
 * In a terminal, cd to the `Somax2` root folder and install the requirements with `pip3 install -r python/somax/requirements.txt`
 
+To build the standalone server and Max package, see [BUILDING.md](BUILDING.md).
+
 ## Getting Started
 The main Somax application is the patch `somax2.maxpat`. You can open this patch from inside Max or directly from Finder.
 

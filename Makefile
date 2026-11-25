@@ -1,3 +1,19 @@
+# HOW TO BUILD (macOS, Apple Silicon). See BUILDING.md for details and first-time setup.
+#
+# First, install uv if needed:
+#     command -v uv || brew install uv
+#
+# Then either A) build and sign locally:
+#     make build-venv
+#     make pyinstaller
+#     make notarize
+#     make max-package
+#
+# or B) build with the GitHub action "Build somax_server", download the app to dist/ (see BUILDING.md) and then:
+#     make codesignature
+#     make notarize
+#     make max-package
+
 PY_LIB_PATH = python/somax
 MAX_LIB_PATH = max/somax
 
@@ -13,9 +29,13 @@ PYINSTALLER_REQUIREMENTS = $(PY_LIB_PATH)/requirements-pyinstaller.txt
 PYINSTALLER_PATH = $(BUILD_VENV)/bin/pyinstaller
 PYINSTALLER_TARGET = $(PY_LIB_PATH)/somax_server.py
 PYINSTALLER_TARGET_NAME = somax_server
+SERVER_APP = dist/$(PYINSTALLER_TARGET_NAME).app
+
+CODESIGN_IDENTITY = Developer ID Application: INST RECHER COORD ACOUST MUSICALE
+ENTITLEMENTS = codesign/somax.entitlements
 # Pass `CODESIGN_FLAGS=` for ad-hoc signing
-CODESIGN_FLAGS = --codesign-identity="Developer ID Application: INST RECHER COORD ACOUST MUSICALE" \
-	--osx-entitlements-file="codesign/somax.entitlements"
+CODESIGN_FLAGS = --codesign-identity="$(CODESIGN_IDENTITY)" \
+	--osx-entitlements-file="$(ENTITLEMENTS)"
 
 VERSION = $$(python3 $(CURDIR)/python/somax/somax/utils/get_version.py)
 
@@ -71,13 +91,28 @@ pyinstaller:
 		--collect-data="librosa" \
 		$(CODESIGN_FLAGS)
 
+# Only needed for an app built by the GitHub action, as `make pyinstaller` already signs the app.
+# Signs the same way as pyinstaller: all nested binaries first, then the app itself, which alone gets the entitlements.
+# (Not using `codesign --deep` for this, as it doesn't find all binaries and gives all of them the same options)
+codesignature:
+	@echo "\033[1m####### Codesigning $(SERVER_APP) ########\033[0m"
+	@test -d "$(SERVER_APP)" || { echo "$(SERVER_APP) not found, see BUILDING.md for how to download it"; exit 1; }
+	@find "$(SERVER_APP)" -type f ! -path "$(SERVER_APP)/Contents/MacOS/$(PYINSTALLER_TARGET_NAME)" | while IFS= read -r f; do \
+		if file -b "$$f" | grep -q "Mach-O"; then \
+			codesign --force --timestamp --options runtime --sign "$(CODESIGN_IDENTITY)" "$$f" || exit 1; \
+		fi; \
+	done
+	codesign --force --timestamp --options runtime --sign "$(CODESIGN_IDENTITY)" \
+		--entitlements "$(ENTITLEMENTS)" "$(SERVER_APP)"
+	codesign --verify --deep --strict "$(SERVER_APP)"
+
 notarize:
 	hdiutil create "$(DMG_PATH)" -fs HFS+ -srcfolder dist/somax_server.app -ov
 	xcrun notarytool submit "$(DMG_PATH)" --keychain-profile "repmus" --wait
 	xcrun stapler staple dist/somax_server.app
 
 max-package: clean max-package-common
-	@echo "\033[1mMAKE SURE THAT THE EXTERNAL HAS BEEN SIGNED AND NOTARIZED BEFORE CALLING THIS COMMAND!\nORDER SHOULD BE:\n    make build-venv\n    make pyinstaller\n    make notarize \n    make max-package\033[0m"
+	@echo "\033[1mMAKE SURE THAT THE EXTERNAL HAS BEEN SIGNED AND NOTARIZED BEFORE CALLING THIS COMMAND!\nORDER SHOULD BE:\n    make build-venv + make pyinstaller (or download from GitHub + make codesignature)\n    make notarize \n    make max-package\nSEE BUILDING.md\033[0m"
 	cp -a "dist/$(PYINSTALLER_TARGET_NAME).app" "$(MAX_BUILD_PATH)/misc/"
 	create-dmg \
 		--volname "$(DMG_NAME)" \
